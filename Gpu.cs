@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Threading;
 
 namespace ChispaRgb
 {
@@ -60,7 +61,13 @@ namespace ChispaRgb
         void Escribir(byte reg, byte v)
         {
             if (Array.IndexOf(Permitidos, reg) < 0) throw new InvalidOperationException("registro no permitido");
-            int r = Xfer(escribe, reg, ref v); if (r != 0) throw new IOException("escritura GPU error " + r);
+            // La tarjeta rechaza un cambio de vez en cuando si esta ocupada: basta con reintentar.
+            for (int i = 0; ; i++)
+            {
+                byte x = v; int r = Xfer(escribe, reg, ref x); if (r == 0) return;
+                if (i == 5) throw new IOException("escritura GPU error " + r);
+                Thread.Sleep(5 << i);
+            }
         }
         public string Info()
         {
